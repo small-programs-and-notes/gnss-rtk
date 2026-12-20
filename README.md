@@ -1,8 +1,12 @@
 # Stuff to research on
 
 - [protocol PDF](https://files.waveshare.com/wiki/LC29H(XX)-GPS-RTK-HAT/Quectel_LC29H(BS)_GNSS_Protocol_Specification_V1.0.pdf)
+- [some more info](https://manuals.plus/ae/1005008988611057#google_vignette)
 - gpsd (cgps / gpsmon): Install gpsd and gpsd-clients to run a background daemon and view live satellite/fix status in the terminal via cgps or gpsmon /dev/ttyUSB0.
 - RTKLIB (str2str / rtkrcv): The command-line binaries in RTKLIB allow you to stream NTRIP corrections over the network to your LC29 rover or broadcast RTCM3 data from an LC29 base station without a GUI
+- [how to connect guide rtk2go](http://rtk2go.com/how-to-connect/)
+- [configuration tutorial](https://indystry.cc/how-to-use-lc29h-the-cheapest-gps-rtk-module/)
+- [rtkbase](https://github.com/Stefal/rtkbase)
 
 # LC29HBS
 
@@ -93,6 +97,7 @@ Well, actually, I think we specify to `gpsd`, and you can notify GeoClue that it
 
 Well anyway, I suppose we can research this tomorrow.
 
+
 # Principles of RTK
 
 So the very basics of RTK is that our base station acts as another point of reference, similar to a satellite, however, because it's closer to our rover, it allows us to get more precise positioning. Now, this begs many questions, which forces us to dive deeper into GPSS roles and protocol (but still not at the level where we have to deal with NTP timing stuff, and triangulation mathematics).
@@ -110,9 +115,39 @@ Third, a GNSS satellite is different from an RTK base station. A satellite has g
 
 Ok, now, even if we don't know the GNSS location of our RTK base station exactly (because that would require some expensive surveying), if we just have an approximate location, we can threat that as a local reference point, and then base all of our rover position relative to that reference point in order to have accurate positioning, at least, locally right? (for example, a drone swarm just need local positioning to avoid collision)
 
+# Basics of base station
+
+Ok so for a regular GPS module, it just spits out either nmea or ublox which contains your coordinates and some other stuff. And if you just hook it up to a parser, or u center, what you'd be able to do is just configure the protocol parameters and also get your coordinates.
+
+Now let's see what else a base station module gives you access to.
+
+So first of all, if we just connect the base station (LC29HBS) to QGNSS, you would get your coordinates (and a lot more accurate than the neo-6m because it can connect to satellites from other countries too, and it is probably a lot more sensitive and stuff).
+
+Now, what else do you get access to?
+
+So the first mode is called survey-in mode, which is used to determine an estimate of your location, probably by taking the mean of the coordinates you got.
+
+Next, we got RTCM, which is a protocol used to communicate GNSS correction data. But here's a question, does the base station pick up something more than a regular GPS module? I mean, why not just use the NMEA output and re-package it as RTCM yourself? Short answer is that no, because the NEO-6M simply doesn't expose it. However, there's more to it. Essentially, if we get access to the raw data, we could perhaps implement the RTK stuff ourselves. It seems like the RTK functionality that some modules give you are like a software kinda problem.
+
+Anyway, essentially, in QGNSS, there perhaps is a survey-in mode to try and estimate your exact position, and then we can record it or something? And then there's a way to view the RTCM stuff?
+
+So basically, when you view the output using just a serial terminal, we already see RTCM and NMEA. We can then parse it to get your location fix, and RTCM corrections.
+
+Now to communicate those connections, we can do it through different mechanisms, although a common one is to use the internet by using NTRIP. Basically, our computer connected to the base station is responsible for hosting this NTRIP server, and then relay those RTCM corrections through NTRIP correctly?
+
+# Viewing NTRIP corrections
+
+The `str2str` unitility from `rtklib` can act as an NTRIP client.
+
+```
+str2str   -in "ntrip://youremail@gmail.com:none@rtk2go.com:2101/LivingOnCrypto"   -out "file://livingoncrypto.rtcm3"   -p <long> <lat> <altitude>   -n 1000
+```
+
+Notice that NTRIP just transmits RTCM through the internet. What you get back is still RTCM. 
+
 # Plan
 
-- [] first use UBLOX software to configure the neo-6m and see what we can do in the GUI software
+- [x] first use UBLOX software to configure the neo-6m and see what we can do in the GUI software
 - [] use QGNSS to see what you can do with the base station
 - [] figure out the whole GNSS RTK chain, like, how the GNSS RTK rover talks to the GNSS RTK base station, etc
 - [] use QGNSS to try and connect to the base station with the rover
